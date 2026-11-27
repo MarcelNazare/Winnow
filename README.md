@@ -270,21 +270,3 @@ git commit -m "docs: rewrite README with hero image, positioning, and Phase 1 st
 ```
 
 ---
-
-## ⚠️ If you want the alt text literally as you wrote it
-
-The snippet you gave had `alt="Winnow — AI-powered video clipping platform"`. That's the exact phrase the positioning work moved away from — "AI-powered" is generic, "clipping platform" is the category the app is trying to escape. Alt text is read by screen readers and search-indexed, so it's worth making it match how you actually want to be described.
-
-If you'd rather keep your original wording, swap the `<img>` line for:
-
-```html
-<img
-  src="public/images/winnow-hero.png"
-  alt="Winnow — AI-powered video clipping platform"
-  width="100%"
-/>
-```
-
-But the version in the file above — *"turn one podcast episode into a month of authority content, on your laptop"* — will rank better, reads better aloud, and reinforces the pitch every time someone inspects the page.
-
----
