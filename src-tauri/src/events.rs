@@ -1,0 +1,1 @@
+// Reserved for Phase 2: emit sidecar/job progress to the frontend.

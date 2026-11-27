@@ -1,0 +1,41 @@
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/*
+!src-tauri/binaries/.gitkeep
+src-tauri/resources/ffmpeg/*
+!src-tauri/resources/ffmpeg/.gitkeep
+src-tauri/resources/python-engine/*
+!src-tauri/resources/python-engine/.gitkeep
+
+# Node
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Python
+engine/.venv/
+engine/venv/
+engine/dist/
+engine/build/
+engine/**/__pycache__/
+engine/**/*.pyc
+engine/*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Models / media (large binaries)
+models/
+*.mp4
+*.wav
+*.mov
+
+# Env
+.env
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
