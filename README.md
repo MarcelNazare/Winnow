@@ -232,40 +232,6 @@ Everything else is plumbing that gets touched once. Treat those five like produc
 Proprietary. All rights reserved.
 
 Bundled FFmpeg is distributed under the LGPL (see `docs/packaging/` for license text and source offer). Winnow itself is not open-source.
-```
-
----
-
-## 🩹 Before you commit
-
-**1. Create the image folder:**
-
-```cmd
-mkdir public\images 2>nul
-```
-
-**2. Save your hero image at `public\images\winnow-hero.png`** — use the Midjourney/Flux prompt from earlier, or a real screenshot of the app once Phase 2 lands. 16:9 or 16:10, at least 1920px wide.
-
-**3. Verify the path resolves on GitHub:**
-
-```cmd
-dir public\images\winnow-hero.png
-```
-
-Must show a non-zero file size. GitHub renders `public/images/winnow-hero.png` in a README only if the file is committed at exactly that relative path — no leading slash, no `./`, no URL-encoding.
-
-**4. Confirm `public/` isn't gitignored:**
-
-```cmd
-git check-ignore public\images\winnow-hero.png
-```
-
-Should print nothing. If it prints a path, something in `.gitignore` is catching `public/` — fix before committing.
-
-**5. Commit:**
-
-```cmd
-git add README.md public/images/winnow-hero.png
 git commit -m "docs: rewrite README with hero image, positioning, and Phase 1 state"
 ```
 
