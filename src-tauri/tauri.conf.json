@@ -22,7 +22,9 @@
         "decorations": true
       }
     ],
-    "security": { "csp": null }
+    "security": {
+      "csp": null
+    }
   },
   "bundle": {
     "active": true,
@@ -36,7 +38,10 @@
     ],
     "resources": {
       "resources/ffmpeg/*": "ffmpeg/",
-      "resources/python-engine/*": "python-engine/"
+      "resources/python-engine/*": "python-engine/",
+      "../EULA.md": "EULA.md",
+      "../LICENSE": "LICENSE",
+      "../licenses/*": "licenses/"
     }
   }
 }
