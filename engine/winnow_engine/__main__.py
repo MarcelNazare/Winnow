@@ -6,6 +6,13 @@ import sys
 
 import uvicorn
 
+# Direct import of the app factory — PyInstaller follows this at analysis time,
+# so winnow_engine.app (and everything it imports) gets bundled into the frozen
+# sidecar. Passing the string "winnow_engine.app:app" to uvicorn.run() would
+# not be traced by PyInstaller, which is why the frozen build failed with
+# "ModuleNotFoundError: No module named 'winnow_engine'".
+from winnow_engine.app import create_app
+
 
 def _configure_logging() -> None:
     # Silence harmless Windows ProactorEventLoop ConnectionResetError
@@ -25,8 +32,9 @@ def main() -> None:
     port = int(os.environ.get("WINNOW_ENGINE_PORT", "8756"))
     level = os.environ.get("WINNOW_ENGINE_LOG_LEVEL", "info")
     print(f"[winnow-engine] binding to http://{host}:{port}", file=sys.stderr)
+    app = create_app()
     uvicorn.run(
-        "winnow_engine.app:app",
+        app,
         host=host,
         port=port,
         log_level=level,

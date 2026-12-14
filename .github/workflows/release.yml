@@ -145,6 +145,14 @@ jobs:
       # uv sync only installs declared project dependencies; PyInstaller is a
       # build-time tool not in pyproject.toml, so it must be installed
       # explicitly. Pin to avoid surprise bundling-behavior changes.
+      #
+      # --collect-all / --collect-data flags are required for packages that
+      # load native libraries or data files dynamically (PyInstaller's static
+      # import analysis cannot see those):
+      #   faster_whisper  -> tokenizer/config data files
+      #   ctranslate2     -> native libraries loaded at runtime
+      #   onnxruntime     -> native DLLs/so files
+      #   cv2 (--collect-data) -> haarcascade XML files (cv2.data.haarcascades)
       - name: Build Python sidecar
         working-directory: engine
         shell: bash
@@ -157,6 +165,10 @@ jobs:
             --distpath dist \
             --workpath build \
             --specpath build \
+            --collect-all faster_whisper \
+            --collect-all ctranslate2 \
+            --collect-all onnxruntime \
+            --collect-data cv2 \
             --hidden-import uvicorn.logging \
             --hidden-import uvicorn.loops.auto \
             --hidden-import uvicorn.protocols.http.auto \
