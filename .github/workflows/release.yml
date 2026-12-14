@@ -1,0 +1,247 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: "Create as draft release"
+        required: false
+        default: "true"
+        type: choice
+        options:
+          - "true"
+          - "false"
+
+permissions:
+  contents: write
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Pre-flight: validate that the tag matches tauri.conf.json version
+  # ---------------------------------------------------------------------------
+  preflight:
+    name: Pre-flight checks
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read app version
+        id: version
+        run: |
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "App version: $VER"
+
+      - name: Verify tag matches version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          VER="${{ steps.version.outputs.version }}"
+          if [ "$TAG" != "$VER" ]; then
+            echo "::error::Tag v$TAG does not match tauri.conf.json version $VER"
+            exit 1
+          fi
+
+  # ---------------------------------------------------------------------------
+  # Build and release on each platform
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build (${{ matrix.name }})
+    needs: preflight
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x64
+            platform: windows-latest
+            rust_target: ""
+            sidecar_ext: ".exe"
+            ffmpeg_ext: ".exe"
+          - name: linux-x64
+            platform: ubuntu-22.04
+            rust_target: ""
+            sidecar_ext: ""
+            ffmpeg_ext: ""
+          - name: macos-arm64
+            platform: macos-14
+            rust_target: "aarch64-apple-darwin"
+            sidecar_ext: ""
+            ffmpeg_ext: ""
+          - name: macos-x64
+            platform: macos-13
+            rust_target: "x86_64-apple-darwin"
+            sidecar_ext: ""
+            ffmpeg_ext: ""
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ---------- Linux system dependencies ----------
+      - name: Install Linux dependencies
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libappindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            xdg-utils \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libssl-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev
+
+      # ---------- Node / pnpm ----------
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: pnpm
+
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ---------- Rust ----------
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Cache Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+          key: ${{ matrix.name }}
+
+      # ---------- Python sidecar ----------
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Build Python sidecar
+        working-directory: engine
+        shell: bash
+        run: |
+          uv sync
+          uv run pyinstaller \
+            --onefile \
+            --name winnow-engine \
+            --distpath dist \
+            --workpath build \
+            --specpath build \
+            --hidden-import uvicorn.logging \
+            --hidden-import uvicorn.loops.auto \
+            --hidden-import uvicorn.protocols.http.auto \
+            --hidden-import uvicorn.protocols.websockets.auto \
+            --hidden-import uvicorn.lifespan.on \
+            winnow_engine/__main__.py
+
+      - name: Copy sidecar into Tauri resources
+        shell: bash
+        run: |
+          mkdir -p src-tauri/resources/python-engine
+          cp "engine/dist/winnow-engine${{ matrix.sidecar_ext }}" \
+             "src-tauri/resources/python-engine/winnow-engine${{ matrix.sidecar_ext }}"
+          if [ "${{ matrix.platform }}" != "windows-latest" ]; then
+            chmod +x "src-tauri/resources/python-engine/winnow-engine"
+          fi
+
+      # ---------- FFmpeg ----------
+      - name: Install imageio-ffmpeg
+        run: uv pip install --system imageio-ffmpeg
+
+      - name: Copy FFmpeg binary into Tauri resources
+        shell: bash
+        env:
+          FFMPEG_EXT: ${{ matrix.ffmpeg_ext }}
+        run: |
+          mkdir -p src-tauri/resources/ffmpeg
+          python - <<'PY'
+          import imageio_ffmpeg, shutil, os, pathlib
+          exe = imageio_ffmpeg.get_ffmpeg_exe()
+          dst = pathlib.Path("src-tauri/resources/ffmpeg") / ("ffmpeg" + os.environ.get("FFMPEG_EXT", ""))
+          shutil.copy2(exe, dst)
+          dst.chmod(0o755)
+          print(f"Copied FFmpeg -> {dst}")
+          PY
+
+      # ---------- macOS signing (optional) ----------
+      - name: Import Apple certificate
+        if: matrix.platform == 'macos-14' || matrix.platform == 'macos-13'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          if [ -z "$APPLE_CERTIFICATE" ]; then
+            echo "No Apple certificate secret — skipping signing setup"
+            exit 0
+          fi
+          echo "$APPLE_CERTIFICATE" | base64 --decode > certificate.p12
+          security create-keychain -p actions build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p actions build.keychain
+          security import certificate.p12 -k build.keychain \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k actions build.keychain
+          rm certificate.p12
+
+      - name: Set macOS signing identity
+        if: matrix.platform == 'macos-14' || matrix.platform == 'macos-13'
+        run: |
+          if [ -z "${APPLE_CERTIFICATE:-}" ] && security find-identity -v -p codesigning build.keychain 2>/dev/null | grep -q "Developer ID"; then
+            echo "APPLE_SIGNING_IDENTITY=$(security find-identity -v -p codesigning build.keychain | awk '{print $3}' | head -1)" >> "$GITHUB_ENV"
+          fi
+
+      # ---------- Build & release ----------
+      - name: Build and release
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # macOS notarization (all optional)
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Tauri updater signing (optional)
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "Winnow v__VERSION__"
+          releaseBody: |
+            ## Winnow v__VERSION__
+
+            Turn one podcast episode into a month of LinkedIn authority.
+
+            ### Downloads
+            - **Windows** — `Winnow___VERSION___x64_en-US.msi` or `Winnow___VERSION___x64-setup.exe`
+            - **macOS (Apple Silicon)** — `Winnow___VERSION___aarch64.dmg`
+            - **macOS (Intel)** — `Winnow___VERSION___x64.dmg`
+            - **Linux** — `Winnow___VERSION___amd64.AppImage` or `winnow___VERSION___amd64.deb`
+
+            ### Notes
+            - Local transcription (Whisper), local rendering (FFmpeg). No cloud uploads.
+            - Bring your own Gemini API key (free tier works).
+          releaseDraft: ${{ github.event.inputs.draft || 'true' }}
+          prerelease: false
+          args: ${{ matrix.rust_target != '' && format('--target {0}', matrix.rust_target) || '' }}
