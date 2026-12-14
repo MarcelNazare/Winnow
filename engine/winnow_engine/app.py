@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -25,6 +26,22 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure(settings.engine_log_level)
     settings.ensure_dirs()
     get_db()
+
+    # Install a loop-level exception handler AFTER configure() runs, so logging
+    # reconfiguration cannot override it. This silences the harmless Windows
+    # ProactorEventLoop ConnectionResetError tracebacks that print whenever
+    # the Tauri frontend's WebSocket client disconnects (window close, refresh,
+    # reconnect). The pipeline is unaffected either way — this is purely noise.
+    _loop = asyncio.get_running_loop()
+
+    def _quiet_connection_reset(loop, context):
+        exc = context.get("exception")
+        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError)):
+            return
+        loop.default_exception_handler(context)
+
+    _loop.set_exception_handler(_quiet_connection_reset)
+
     print(f"[winnow-engine] ready on http://{settings.engine_host}:{settings.engine_port}")
     yield
     print("[winnow-engine] shutting down")
