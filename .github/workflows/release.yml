@@ -67,16 +67,21 @@ jobs:
             rust_target: ""
             sidecar_ext: ""
             ffmpeg_ext: ""
-          - name: macos-arm64
-            platform: macos-14
-            rust_target: "aarch64-apple-darwin"
-            sidecar_ext: ""
-            ffmpeg_ext: ""
-          - name: macos-x64
-            platform: macos-13
-            rust_target: "x86_64-apple-darwin"
-            sidecar_ext: ""
-            ffmpeg_ext: ""
+          # --- macOS disabled for now ---
+          # To re-enable: uncomment these two entries. The Apple signing
+          # steps further down are already gated on these platform names,
+          # so they will activate automatically.
+          #
+          # - name: macos-arm64
+          #   platform: macos-14
+          #   rust_target: "aarch64-apple-darwin"
+          #   sidecar_ext: ""
+          #   ffmpeg_ext: ""
+          # - name: macos-x64
+          #   platform: macos-13
+          #   rust_target: "x86_64-apple-darwin"
+          #   sidecar_ext: ""
+          #   ffmpeg_ext: ""
 
     runs-on: ${{ matrix.platform }}
 
@@ -85,13 +90,17 @@ jobs:
         uses: actions/checkout@v4
 
       # ---------- Linux system dependencies ----------
+      # NOTE: libayatana-appindicator3-dev replaces the legacy
+      # libappindicator3-dev. The two declare a package-level conflict in
+      # Ubuntu 22.04, so installing both aborts apt-get with
+      # "held broken packages". Tauri v2 links against libayatana.
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
+            libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
             xdg-utils \
@@ -100,8 +109,7 @@ jobs:
             wget \
             file \
             libssl-dev \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev
+            libgtk-3-dev
 
       # ---------- Node / pnpm ----------
       - name: Setup pnpm
@@ -186,7 +194,7 @@ jobs:
           print(f"Copied FFmpeg -> {dst}")
           PY
 
-      # ---------- macOS signing (optional) ----------
+      # ---------- macOS signing (inactive until macOS matrix entries are re-enabled) ----------
       - name: Import Apple certificate
         if: matrix.platform == 'macos-14' || matrix.platform == 'macos-13'
         env:
@@ -218,7 +226,7 @@ jobs:
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # macOS notarization (all optional)
+          # macOS notarization (inactive until macOS matrix entries are re-enabled)
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -235,8 +243,6 @@ jobs:
 
             ### Downloads
             - **Windows** — `Winnow___VERSION___x64_en-US.msi` or `Winnow___VERSION___x64-setup.exe`
-            - **macOS (Apple Silicon)** — `Winnow___VERSION___aarch64.dmg`
-            - **macOS (Intel)** — `Winnow___VERSION___x64.dmg`
             - **Linux** — `Winnow___VERSION___amd64.AppImage` or `winnow___VERSION___amd64.deb`
 
             ### Notes
