@@ -1,2 +1,12 @@
+# After — works with pnpm 9, 10, and 11
+packages:
+  - '.'
+
+nodeLinker: hoisted
+onlyBuiltDependencies:
+  - esbuild
+
 allowBuilds:
   esbuild: false
+
+
