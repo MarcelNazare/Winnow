@@ -92,8 +92,9 @@ jobs:
       # ---------- Linux system dependencies ----------
       # NOTE: libayatana-appindicator3-dev replaces the legacy
       # libappindicator3-dev. The two declare a package-level conflict in
-      # Ubuntu 22.04, so installing both aborts apt-get with
-      # "held broken packages". Tauri v2 links against libayatana.
+      # Ubuntu 22.04 (and libappindicator3-1 is not installable), so listing
+      # both aborts apt-get with "held broken packages". Tauri v2 links
+      # against libayatana.
       - name: Install Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
@@ -147,11 +148,15 @@ jobs:
       - name: Set up Python
         run: uv python install 3.12
 
+      # uv sync only installs declared project dependencies; PyInstaller is a
+      # build-time tool not in pyproject.toml, so it must be installed
+      # explicitly. Pin to avoid surprise bundling-behavior changes.
       - name: Build Python sidecar
         working-directory: engine
         shell: bash
         run: |
           uv sync
+          uv pip install pyinstaller==6.19.0
           uv run pyinstaller \
             --onefile \
             --name winnow-engine \
