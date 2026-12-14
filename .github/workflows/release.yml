@@ -265,7 +265,7 @@ jobs:
             ### Notes
             - Local transcription (Whisper), local rendering (FFmpeg). No cloud uploads.
             - Bring your own Gemini API key (free tier works).
-          releaseDraft: ${{ github.event.inputs.draft || 'true' }}
+          releaseDraft: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.draft == 'true' }}
           prerelease: false
           tauriScript: "bun run tauri"
           args: ${{ matrix.rust_target != '' && format('--target {0}', matrix.rust_target) || '' }}

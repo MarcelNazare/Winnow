@@ -29,6 +29,7 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -42,6 +43,14 @@
       "../EULA.md": "EULA.md",
       "../LICENSE": "LICENSE",
       "../licenses/*": "licenses/"
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5ClJXUlRZMEl5YTFrd1F6aWVBOEF3cXpBenFqSzFjRFZNS2tjNkEyb1RmUS9jeTJOK3Zib0FBQkFBQUFBQUFBQUFBQUlBQUFBQW93ZjBMMjl6TE5oWktmRXlQYW11djAvYkQzZmZsNXNRR3JVNzRUOEFSVFhFaTJKalpicWRHQWVMVzZqRlRUcC83aVRTbjVQbEl0QzJ0d2dtQTJmSlFvaWErencrTnVXUE1tWWtidC9RT29EY050VHpjRU8zUXJ1b0Z4WVJLREFrTjRtcU80Y2RNQW89Cg==",
+      "endpoints": [
+        "https://github.com/MarcelNazare/Winnow/releases/latest/download/latest.json"
+      ]
     }
   }
 }
