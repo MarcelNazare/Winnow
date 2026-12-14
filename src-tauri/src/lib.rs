@@ -14,9 +14,11 @@ pub fn run() {
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             commands::settings::get_sidecar_status,
+            commands::settings::open_folder,
             commands::updates::get_app_info,
         ])
         .setup(|app| {
