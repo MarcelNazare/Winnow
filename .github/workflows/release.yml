@@ -92,7 +92,7 @@ jobs:
       # ---------- Linux system dependencies ----------
       # NOTE: libayatana-appindicator3-dev replaces the legacy
       # libappindicator3-dev. The two declare a package-level conflict in
-      # Ubuntu 22.04 (and libappindicator3-1 is not installable), so listing
+      # Ubuntu 22.04 (libappindicator3-1 is not installable), so listing
       # both aborts apt-get with "held broken packages". Tauri v2 links
       # against libayatana.
       - name: Install Linux dependencies
@@ -112,20 +112,14 @@ jobs:
             libssl-dev \
             libgtk-3-dev
 
-      # ---------- Node / pnpm ----------
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      # ---------- Bun (frontend package manager) ----------
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
         with:
-          version: 9
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: pnpm
+          bun-version: latest
 
       - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       # ---------- Rust ----------
       - name: Install Rust stable
@@ -181,23 +175,41 @@ jobs:
           fi
 
       # ---------- FFmpeg ----------
+      # Install into the engine .venv (created by `uv sync` above), not the
+      # system Python. `--system` fails on GitHub's Linux runners with
+      # Permission denied writing to /usr/local/lib/python3.10/dist-packages.
       - name: Install imageio-ffmpeg
-        run: uv pip install --system imageio-ffmpeg
+        shell: bash
+        env:
+          UV_CACHE_DIR: /tmp/uv-cache
+        run: |
+          if [ "${{ matrix.platform }}" = "windows-latest" ]; then
+            uv pip install --python engine/.venv/Scripts/python.exe imageio-ffmpeg
+          else
+            uv pip install --python engine/.venv/bin/python imageio-ffmpeg
+          fi
 
+      # Run the copy script with the venv Python so it can import the
+      # imageio_ffmpeg package installed in the previous step.
       - name: Copy FFmpeg binary into Tauri resources
         shell: bash
         env:
           FFMPEG_EXT: ${{ matrix.ffmpeg_ext }}
         run: |
           mkdir -p src-tauri/resources/ffmpeg
-          python - <<'PY'
+          if [ "${{ matrix.platform }}" = "windows-latest" ]; then
+            PYTHON=engine/.venv/Scripts/python.exe
+          else
+            PYTHON=engine/.venv/bin/python
+          fi
+          "$PYTHON" - <<'EOF'
           import imageio_ffmpeg, shutil, os, pathlib
           exe = imageio_ffmpeg.get_ffmpeg_exe()
           dst = pathlib.Path("src-tauri/resources/ffmpeg") / ("ffmpeg" + os.environ.get("FFMPEG_EXT", ""))
           shutil.copy2(exe, dst)
           dst.chmod(0o755)
           print(f"Copied FFmpeg -> {dst}")
-          PY
+          EOF
 
       # ---------- macOS signing (inactive until macOS matrix entries are re-enabled) ----------
       - name: Import Apple certificate
@@ -255,4 +267,5 @@ jobs:
             - Bring your own Gemini API key (free tier works).
           releaseDraft: ${{ github.event.inputs.draft || 'true' }}
           prerelease: false
+          tauriScript: "bun run tauri"
           args: ${{ matrix.rust_target != '' && format('--target {0}', matrix.rust_target) || '' }}
