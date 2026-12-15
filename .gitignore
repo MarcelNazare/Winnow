@@ -65,7 +65,7 @@ htmlcov/                                 # ← NEW
 coverage/                                # ← NEW
 
 # ---------- Models / media (large binaries) ----------
-models/
+
 *.mp4
 *.wav
 *.mov
