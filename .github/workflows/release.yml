@@ -15,6 +15,10 @@ on:
           - "true"
           - "false"
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
@@ -165,6 +169,7 @@ jobs:
             --distpath dist \
             --workpath build \
             --specpath build \
+            --collect-all winnow_engine \
             --collect-all faster_whisper \
             --collect-all ctranslate2 \
             --collect-all onnxruntime \

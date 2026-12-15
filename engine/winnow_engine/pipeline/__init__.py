@@ -1,4 +1,15 @@
-from winnow_engine.pipeline.job import JobState
-from winnow_engine.pipeline.orchestrator import PipelineOrchestrator, orchestrator
+# pipeline/__init__.py
 
-__all__ = ["JobState", "PipelineOrchestrator", "orchestrator"]
+from __future__ import annotations
+
+__all__ = ["PipelineOrchestrator", "orchestrator"]
+
+
+def __getattr__(name: str):
+    if name == "PipelineOrchestrator":
+        from .orchestrator import PipelineOrchestrator
+        return PipelineOrchestrator
+    if name == "orchestrator":
+        from .orchestrator import orchestrator
+        return orchestrator
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

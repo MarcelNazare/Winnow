@@ -5,7 +5,6 @@ import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
-from winnow_engine.api.ws_jobs import broadcaster
 from winnow_engine.config import settings
 from winnow_engine.db import get_db
 from winnow_engine.pipeline.job import JobState
@@ -34,6 +33,7 @@ class PipelineOrchestrator:
             return [j for j in self._jobs.values() if j.project_id == project_id]
 
     def _emit(self, job: JobState, event_type: str) -> None:
+        from winnow_engine.api.ws_jobs import broadcaster
         broadcaster.emit_threadsafe(job.to_event(event_type))
 
     def start_process_project(
