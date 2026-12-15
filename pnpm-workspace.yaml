@@ -2,6 +2,6 @@ packages:
   - '.'
 
 
+allowBuilds:
+  esbuild: false
 nodeLinker: hoisted
-onlyBuiltDependencies:
-  - esbuild

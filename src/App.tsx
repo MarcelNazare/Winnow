@@ -52,8 +52,7 @@ export default function App() {
   const [userSettings, setUserSettings] = useState<UserSettings | null>(null);
   const [geminiConfigured, setGeminiConfigured] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
-
-  const toastTimersRef = useRef>(new Map());
+  const toastTimersRef = useRef<Map<string, number>>(new Map());
   const activeProjectIdRef = useRef<string | null>(null);
   activeProjectIdRef.current = activeProjectId;
 
@@ -85,9 +84,9 @@ export default function App() {
     [],
   );
 
-  // Clean up any pending toast timers on unmount
   useEffect(() => {
     const timers = toastTimersRef.current;
+
     return () => {
       timers.forEach((timer) => window.clearTimeout(timer));
       timers.clear();
@@ -99,14 +98,13 @@ export default function App() {
       const list = await listProjects();
       setProjects(list);
     } catch {
-      // Engine may still be warming up or reconnecting
+      // Engine may still be starting or reconnecting
     }
   }, []);
 
   const refreshActiveDetail = useCallback(async (projectId: string) => {
     try {
       const detail = await getProject(projectId);
-      // Guard against stale responses if user switched episodes mid-request
       if (activeProjectIdRef.current !== projectId) return;
       setActiveDetail(detail);
       setActiveClipId((prev) => {
@@ -118,7 +116,6 @@ export default function App() {
     }
   }, []);
 
-  // Initial load once engine comes online
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
@@ -143,7 +140,6 @@ export default function App() {
     };
   }, [ready, refreshProjects, notify]);
 
-  // Load project detail when selected
   useEffect(() => {
     if (!ready || !activeProjectId) {
       setActiveDetail(null);
@@ -153,7 +149,6 @@ export default function App() {
     refreshActiveDetail(activeProjectId);
   }, [ready, activeProjectId, refreshActiveDetail]);
 
-  // WebSocket live job updates (uses ref for activeProjectId to avoid reconnecting on episode switch)
   useEffect(() => {
     if (!ready) return;
     return connectJobsWebSocket((ev) => {
