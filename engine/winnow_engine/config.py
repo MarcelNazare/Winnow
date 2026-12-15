@@ -27,7 +27,7 @@ class BrandKitConfig(BaseModel):
 
 class UserSettings(BaseModel):
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash"
     openai_api_key: str = ""
     llm_base_url: str = ""
     llm_provider: Literal["gemini", "openai_compatible"] = "gemini"
@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     whisper_device: str = os.getenv("WHISPER_DEVICE", "cpu")
     whisper_compute_type: str = os.getenv("WHISPER_COMPUTE_TYPE", "int8")
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash")
 
     @property
     def db_path(self) -> Path:
