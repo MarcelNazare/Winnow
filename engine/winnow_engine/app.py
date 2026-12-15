@@ -42,9 +42,12 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
     _loop.set_exception_handler(_quiet_connection_reset)
 
-    print(f"[winnow-engine] ready on http://{settings.engine_host}:{settings.engine_port}")
+    print(
+        f"[winnow-engine] ready on http://{settings.engine_host}:{settings.engine_port}",
+        flush=True,
+    )
     yield
-    print("[winnow-engine] shutting down")
+    print("[winnow-engine] shutting down", flush=True)
 
 
 def create_app() -> FastAPI:

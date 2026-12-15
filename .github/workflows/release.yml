@@ -179,6 +179,9 @@ jobs:
             --hidden-import uvicorn.protocols.http.auto \
             --hidden-import uvicorn.protocols.websockets.auto \
             --hidden-import uvicorn.lifespan.on \
+            --hidden-import winnow_engine.models.clip \
+            --hidden-import winnow_engine.models.schemas \
+            --hidden-import winnow_engine.models.transcript \
             winnow_engine/__main__.py
 
       - name: Copy sidecar into Tauri resources

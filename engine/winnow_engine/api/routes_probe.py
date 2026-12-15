@@ -31,6 +31,25 @@ class ProbeRequest(BaseModel):
     path: str
 
 
+def _is_allowed_media_path(resolved_path: Path) -> bool:
+    allowed_roots = [
+        settings.projects_dir.resolve(),
+        settings.data_dir.resolve(),
+    ]
+    if any(resolved_path.is_relative_to(root) for root in allowed_roots):
+        return True
+
+    db = get_db()
+    for project in db.list_projects():
+        if project.source_path and Path(project.source_path).resolve() == resolved_path:
+            return True
+        for clip in db.list_clips(project.id):
+            if clip.output_path and Path(clip.output_path).resolve() == resolved_path:
+                return True
+
+    return False
+
+
 @router.post("/probe", response_model=MediaInfo)
 def probe_file(req: ProbeRequest) -> MediaInfo:
     try:
@@ -172,9 +191,11 @@ def _iter_file_range(path: Path, start: int, end: int, chunk_size: int = 256 * 1
 
 @router.get("/media/stream")
 def stream_media(request: Request, path: str = Query(...)):
-    file_path = Path(path)
+    file_path = Path(path).resolve()
     if not file_path.is_file():
         raise HTTPException(status_code=404, detail="Media file not found")
+    if not _is_allowed_media_path(file_path):
+        raise HTTPException(status_code=403, detail="Access to requested media path is not allowed")
 
     file_size = os.path.getsize(file_path)
     mime_type, _ = mimetypes.guess_type(str(file_path))
