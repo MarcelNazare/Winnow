@@ -1,4 +1,32 @@
-# Rust / Tauri
+# ============================================================
+# Winnow — Git ignore rules
+# ============================================================
+
+# ---------- Secrets & signing keys (CRITICAL — never commit) ----------  # ← NEW SECTION
+# Tauri updater signing key pair. Generated with:
+#   bun run tauri signer generate -w ~/.tauri/winnow.key
+# The .key file is the PRIVATE key. Its contents go into the
+# TAURI_SIGNING_PRIVATE_KEY GitHub secret, not into git.
+# If leaked, an attacker can sign a malicious update that
+# existing users' apps will accept. If lost, you can never push
+# updates to already-installed users again.
+*.key
+*.key.txt
+*.key.pub
+*.key.sec
+**/.tauri/
+
+# Code-signing certificates (Windows Authenticode .pfx, macOS .p12)
+*.p12
+*.pfx
+certificate.p12
+
+# Generic private-key / secret file patterns
+private-key*
+*-signing-key*
+*-secret.*
+
+# ---------- Rust / Tauri ----------
 src-tauri/target/
 src-tauri/gen/
 src-tauri/binaries/*
@@ -7,35 +35,71 @@ src-tauri/resources/ffmpeg/*
 !src-tauri/resources/ffmpeg/.gitkeep
 src-tauri/resources/python-engine/*
 !src-tauri/resources/python-engine/.gitkeep
+Cargo.toml.orig
 
-# Node
+# ---------- Node / Bun ----------
 node_modules/
+.bun/                                    # ← NEW
 dist/
 .vite/
 *.tsbuildinfo
+.eslintcache                            # ← NEW
 
-# Python
+# ---------- Python ----------
 engine/.venv/
 engine/venv/
 engine/dist/
 engine/build/
 engine/**/__pycache__/
 engine/**/*.pyc
+engine/**/*.pyo                          # ← NEW
+engine/**/*.pyd                          # ← NEW
 engine/*.egg-info/
+engine/*.egg                             # ← NEW
+engine/*.spec                            # ← NEW — PyInstaller spec files
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/                             # ← NEW
+.coverage                                # ← NEW
+htmlcov/                                 # ← NEW
+coverage/                                # ← NEW
 
-# Models / media (large binaries)
+# ---------- Models / media (large binaries) ----------
 models/
 *.mp4
 *.wav
 *.mov
 
-# Env
-.env
-.env.local
+# ---------- Logs / temp ----------          ← NEW SECTION
+*.log
+logs/
+tmp/
+.tmp/
+.cache/
+*.cache
+*.bak
 
-# OS
+# ---------- Env ----------
+.env
+.env.*
+!.env.example                            # ← NEW — keep the template
+
+# ---------- OS ----------
 .DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
 Thumbs.db
+ehthumbs.db
 desktop.ini
+
+# ---------- IDE / editors ----------          ← NEW SECTION
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.history/
+*.sublime-project
+*.sublime-workspace
