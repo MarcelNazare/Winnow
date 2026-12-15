@@ -47,7 +47,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUcxcGJtbHphV2R1SUhCMVlteHBZeUJyWlhrNklEVTRNamswT0VKRU5qSTFOek5FTWtRS1VsZFJkRkJXWkdsMlZXZHdWMEZpUmtwTWMwaFFkMFphTW5JMU9UUjRXRkJNWWpOcldIUlJWamxFY1ROeFNUSlJXbmh0YW1oRlpWZ0s=",
+      "pubkey": "ZFc1MGNuVnpkR1ZrSUdOdmJXMWxiblE2SUcxcGJtbHphV2R1SUhCMVlteHBZeUJyWlhrNklEWkVNemN3UmpJMVJFTTRSRVZCUlRBS1VsZFVaelp2TTJOS1VUZ3pZbE5TVDBaSU1tdHFVMWxtYURjNVNVVmFNME5MTUd0MFlYUjNkR3MwTTNreE1sQTBZazV5U2pSNlUxRUs=",
       "endpoints": [
         "https://github.com/MarcelNazare/Winnow/releases/latest/download/latest.json"
       ]
