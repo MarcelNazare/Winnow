@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ClipEditor } from "./components/clips/ClipEditor";
 import { ClipList } from "./components/clips/ClipList";
 import { ExportDialog } from "./components/clips/ExportDialog";
@@ -32,6 +32,9 @@ import type { JobEvent, UserSettings } from "./types/api";
 import type { UpdateClipRequest } from "./types/clip";
 import type { Project, ProjectDetail } from "./types/project";
 
+const IS_DEV = import.meta.env.DEV;
+const TOAST_TTL_MS = 5000;
+
 export default function App() {
   const sidecar = useSidecar();
   const ready = sidecar.phase === "ready";
@@ -50,12 +53,45 @@ export default function App() {
   const [geminiConfigured, setGeminiConfigured] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  const notify = useCallback((kind: ToastMessage["kind"], text: string) => {
-    const id = Math.random().toString(36).slice(2, 9);
-    setToasts((prev) => [...prev, { id, kind, text }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4500);
+  const toastTimersRef = useRef>(new Map());
+  const activeProjectIdRef = useRef<string | null>(null);
+  activeProjectIdRef.current = activeProjectId;
+
+  const dismissToast = useCallback((id: string) => {
+    const timer = toastTimersRef.current.get(id);
+    if (timer !== undefined) {
+      window.clearTimeout(timer);
+      toastTimersRef.current.delete(id);
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  const notify = useCallback(
+    (kind: ToastMessage["kind"], text: string) => {
+      const id =
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
+      setToasts((prev) => [...prev.slice(-4), { id, kind, text }]);
+
+      const timer = window.setTimeout(() => {
+        toastTimersRef.current.delete(id);
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, TOAST_TTL_MS);
+
+      toastTimersRef.current.set(id, timer);
+    },
+    [],
+  );
+
+  // Clean up any pending toast timers on unmount
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
+    };
   }, []);
 
   const refreshProjects = useCallback(async () => {
@@ -63,34 +99,49 @@ export default function App() {
       const list = await listProjects();
       setProjects(list);
     } catch {
-      // ignore if engine offline
+      // Engine may still be warming up or reconnecting
     }
   }, []);
 
   const refreshActiveDetail = useCallback(async (projectId: string) => {
     try {
       const detail = await getProject(projectId);
+      // Guard against stale responses if user switched episodes mid-request
+      if (activeProjectIdRef.current !== projectId) return;
       setActiveDetail(detail);
       setActiveClipId((prev) => {
         if (prev && detail.clips.some((c) => c.id === prev)) return prev;
         return detail.clips[0]?.id ?? null;
       });
     } catch {
-      // ignore
+      // Handled by connection / retry state
     }
   }, []);
 
   // Initial load once engine comes online
   useEffect(() => {
     if (!ready) return;
+    let cancelled = false;
+
     refreshProjects();
     getSettings()
       .then((res) => {
+        if (cancelled) return;
         setUserSettings(res.settings);
-        setGeminiConfigured(res.gemini_key_configured || res.settings.llm_provider === "openai_compatible");
+        setGeminiConfigured(
+          res.gemini_key_configured || res.settings.llm_provider === "openai_compatible",
+        );
       })
-      .catch(() => {});
-  }, [ready, refreshProjects]);
+      .catch(() => {
+        if (!cancelled) {
+          notify("error", "Could not load engine settings");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, refreshProjects, notify]);
 
   // Load project detail when selected
   useEffect(() => {
@@ -102,24 +153,24 @@ export default function App() {
     refreshActiveDetail(activeProjectId);
   }, [ready, activeProjectId, refreshActiveDetail]);
 
-  // WebSocket live job updates
+  // WebSocket live job updates (uses ref for activeProjectId to avoid reconnecting on episode switch)
   useEffect(() => {
     if (!ready) return;
     return connectJobsWebSocket((ev) => {
       setActiveJob(ev);
       if (ev.type === "job_completed" || ev.type === "job_failed") {
         refreshProjects();
-        if (ev.project_id === activeProjectId) {
+        if (ev.project_id === activeProjectIdRef.current) {
           refreshActiveDetail(ev.project_id);
         }
         if (ev.type === "job_completed") {
           notify("success", ev.message || "Job completed");
-        } else if (ev.error) {
-          notify("error", ev.error);
+        } else {
+          notify("error", ev.error || ev.message || "Processing job failed");
         }
       }
     });
-  }, [ready, activeProjectId, refreshProjects, refreshActiveDetail, notify]);
+  }, [ready, refreshProjects, refreshActiveDetail, notify]);
 
   const jobBusy =
     activeJob !== null &&
@@ -130,6 +181,21 @@ export default function App() {
     if (!activeDetail || !activeClipId) return null;
     return activeDetail.clips.find((c) => c.id === activeClipId) ?? null;
   }, [activeDetail, activeClipId]);
+
+  const sidecarError =
+    "error" in sidecar && typeof sidecar.error === "string" ? sidecar.error : null;
+
+  const handleRetryConnection = useCallback(() => {
+    if ("retry" in sidecar && typeof sidecar.retry === "function") {
+      sidecar.retry();
+      return;
+    }
+    if ("reconnect" in sidecar && typeof sidecar.reconnect === "function") {
+      sidecar.reconnect();
+      return;
+    }
+    window.location.reload();
+  }, [sidecar]);
 
   async function handleCreateFromPath(path: string) {
     setBusyCreate(true);
@@ -244,19 +310,50 @@ export default function App() {
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {!ready ? (
             <div className="flex flex-1 items-center justify-center p-8 text-center">
-              <div className="max-w-md rounded-xl border border-white/5 bg-bg-surface p-6">
-                <div className="mx-auto mb-3 h-2.5 w-2.5 rounded-full bg-warn" />
+              <div className="max-w-md rounded-xl border border-white/5 bg-bg-surface p-6 shadow-lg">
+                <div
+                  className={`mx-auto mb-3 h-2.5 w-2.5 rounded-full ${
+                    sidecar.phase === "connecting" ? "animate-pulse bg-warn" : "bg-red-400"
+                  }`}
+                />
                 <p className="text-sm font-medium text-ink">
                   {sidecar.phase === "connecting"
                     ? "Starting Winnow AI Engine…"
-                    : "Winnow Engine is offline"}
+                    : "Winnow Engine is unavailable"}
                 </p>
-                <p className="mt-2 text-xs text-ink-muted">
-                  In dev mode, start the sidecar with{" "}
-                  <code className="rounded bg-bg-raised px-1.5 py-0.5 font-mono text-ink">
-                    cd engine && uv run python -m winnow_engine
-                  </code>
-                </p>
+
+                {sidecar.phase === "connecting" ? (
+                  <p className="mt-2 text-xs text-ink-muted">
+                    Initializing the local transcription and video processing service. This may take
+                    a few seconds on first launch.
+                  </p>
+                ) : IS_DEV ? (
+                  <p className="mt-2 text-xs text-ink-muted">
+                    In dev mode, start the sidecar with{" "}
+                    <code className="rounded bg-bg-raised px-1.5 py-0.5 font-mono text-ink">
+                      cd engine && uv run python -m winnow_engine
+                    </code>
+                  </p>
+                ) : (
+                  <div className="mt-2 space-y-3">
+                    <p className="text-xs text-ink-muted">
+                      The local processing service could not be reached. Another instance may still
+                      be shutting down or blocked by local security software.
+                    </p>
+                    {sidecarError && (
+                      <p className="rounded bg-bg-raised px-2.5 py-1.5 font-mono text-[11px] text-ink-faint">
+                        {sidecarError}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleRetryConnection}
+                      className="inline-flex items-center justify-center rounded-lg bg-white/10 px-3.5 py-1.5 text-xs font-medium text-ink transition hover:bg-white/15"
+                    >
+                      Retry Connection
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ) : !activeDetail ? (
@@ -351,10 +448,7 @@ export default function App() {
         />
       )}
 
-      <ToastList
-        toasts={toasts}
-        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
-      />
+      <ToastList toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 }
