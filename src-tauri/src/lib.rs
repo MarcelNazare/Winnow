@@ -10,7 +10,8 @@ use state::AppState;
 pub fn run() {
     env_logger::Builder::from_env(
         env_logger::Env::default().default_filter_or("winnow=info,tauri=warn"),
-    ).init();
+    )
+    .init();
 
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
@@ -33,9 +34,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Winnow");
 
-    app.run(|app_handle, event| {
-        if let tauri::RunEvent::ExitRequested { .. } = event {
+    app.run(|app_handle, event| match event {
+        tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
             sidecar::shutdown(app_handle);
         }
+        _ => {}
     });
 }
