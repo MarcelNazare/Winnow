@@ -150,9 +150,17 @@ jobs:
       # build-time tool not in pyproject.toml, so it must be installed
       # explicitly. Pin to avoid surprise bundling-behavior changes.
       #
+      # --onedir (NOT --onefile):
+      #   --onefile extracts the entire ~100MB Python runtime to %TEMP% on
+      #   every launch (3-8s with Windows Defender active). --onedir extracts
+      #   once at build time; the bootloader dlopens from _internal/ relative
+      #   to itself, near-instant startup.
+      #
       # --collect-all / --collect-data flags are required for packages that
       # load native libraries or data files dynamically (PyInstaller's static
       # import analysis cannot see those):
+      #   winnow_engine   -> every subpackage (api, captions, ffmpeg, models,
+      #                      pipeline, prompts, providers)
       #   faster_whisper  -> tokenizer/config data files
       #   ctranslate2     -> native libraries loaded at runtime
       #   onnxruntime     -> native DLLs/so files
@@ -164,7 +172,7 @@ jobs:
           uv sync
           uv pip install pyinstaller==6.19.0
           uv run pyinstaller \
-            --onefile \
+            --onedir \
             --name winnow-engine \
             --distpath dist \
             --workpath build \
@@ -184,12 +192,17 @@ jobs:
             --hidden-import winnow_engine.models.transcript \
             winnow_engine/__main__.py
 
+      # --onedir produces a DIRECTORY: engine/dist/winnow-engine/ containing
+      # the exe plus _internal/. Copy the *contents* (trailing dot) so
+      # resources/python-engine/winnow-engine[.exe] lands at the right depth
+      # and _internal/ sits beside it. rm -rf first so a stale _internal/
+      # from a previous local build can't leak into the bundle.
       - name: Copy sidecar into Tauri resources
         shell: bash
         run: |
+          rm -rf src-tauri/resources/python-engine
           mkdir -p src-tauri/resources/python-engine
-          cp "engine/dist/winnow-engine${{ matrix.sidecar_ext }}" \
-             "src-tauri/resources/python-engine/winnow-engine${{ matrix.sidecar_ext }}"
+          cp -r "engine/dist/winnow-engine/." "src-tauri/resources/python-engine/"
           if [ "${{ matrix.platform }}" != "windows-latest" ]; then
             chmod +x "src-tauri/resources/python-engine/winnow-engine"
           fi

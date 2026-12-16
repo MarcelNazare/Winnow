@@ -1,6 +1,6 @@
 [package]
 name = "winnow"
-version = "1.0.1"
+version = "1.0.2"
 description = "Winnow — podcast to branded clips, locally"
 authors = ["Winnow"]
 edition = "2021"
