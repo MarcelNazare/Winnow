@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use std::ffi::c_void;
 use std::process::Child;
 use std::sync::Mutex;
