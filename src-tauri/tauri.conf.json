@@ -37,13 +37,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "resources": [
-      "resources/python-engine",
-      "resources/ffmpeg",
-      "../EULA.md",
-      "../LICENSE",
-      "../licenses"
-    ]
+    "resources": {
+      "resources/python-engine": "python-engine",
+      "resources/ffmpeg": "ffmpeg",
+      "../EULA.md": "EULA.md",
+      "../LICENSE": "LICENSE",
+      "../licenses": "licenses"
+    }
   },
   "plugins": {
     "updater": {
