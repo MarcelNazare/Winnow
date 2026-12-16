@@ -396,6 +396,6 @@ When you distribute a Winnow installer, keep the `licenses/` folder intact — t
 ## Support
 
 - **Email:** realmarcelnazare@gmail.com
-- **Issues:** [github.com/your-username/winnow/issues](https://github.com/your-username/winnow/issues)
+- **Issues:** [github.com/MarcelNazare/winnow/issues](https://github.com/your-username/winnow/issues)
 - **Refunds:** within 30 days of purchase, per the [EULA](EULA.md).
 
